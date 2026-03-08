@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Clinic {
+  id      String  @id @default(cuid())
+  name    String
+  country String  @default("Argentina")
+  city    String
+  active  Boolean @default(true)
+
+  users          User[]
+  patients       Patient[]
+  treatmentPlans TreatmentPlan[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id       String  @id @default(cuid())
+  clinicId String
+  name     String
+  email    String  @unique
+  role     String  @default("sales_rep")
+  active   Boolean @default(true)
+
+  clinic   Clinic    @relation(fields: [clinicId], references: [id])
+  consents Consent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Patient {
+  id             String    @id @default(cuid())
+  clinicId       String
+  firstName      String
+  lastName       String
+  fullName       String
+  dni            String    @unique
+  cuilCuit       String?
+  gender         String?
+  birthDate      DateTime?
+  age            Int?
+  phone          String?
+  email          String?
+  primaryAddress String?
+  city           String?
+  province       String?
+
+  clinic         Clinic          @relation(fields: [clinicId], references: [id])
+  consents       Consent[]
+  treatmentPlans TreatmentPlan[]
+  creditReports  CreditReport[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Consent {
+  id               String   @id @default(cuid())
+  patientId        String
+  consentType      String   @default("credit_check")
+  status           String   @default("granted")
+  consentText      String
+  grantedAt        DateTime @default(now())
+  capturedByUserId String
+
+  patient    Patient @relation(fields: [patientId], references: [id])
+  capturedBy User    @relation(fields: [capturedByUserId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TreatmentPlan {
+  id                       String  @id @default(cuid())
+  patientId                String
+  clinicId                 String
+  treatmentType            String
+  description              String?
+  totalCostArs             Float
+  upfrontPaymentArs        Float?
+  desiredMonthlyPaymentArs Float?
+
+  patient Patient @relation(fields: [patientId], references: [id])
+  clinic  Clinic  @relation(fields: [clinicId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CreditReport {
+  id           String   @id @default(cuid())
+  patientId    String
+  providerName String   @default("veraz")
+  sourceType   String   @default("uploaded_pdf")
+  pdfFilePath  String?
+  reportDate   DateTime @default(now())
+  parseStatus  String   @default("completed")
+
+  patient               Patient                @relation(fields: [patientId], references: [id])
+  parsedFinancialSignal ParsedFinancialSignal?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ParsedFinancialSignal {
+  id                         String  @id @default(cuid())
+  creditReportId             String  @unique
+  totalDebtArs               Float
+  entityCount                Int
+  hasNegativeObservations    Boolean @default(false)
+  negativeObservationCount   Int     @default(0)
+  hasBouncedChecks           Boolean @default(false)
+  currentBcraStatus          String  @default("Normal")
+  riskLevel                  String
+  recommendedMaxInstallments Int
+  recommendedDownPaymentPct  Float
+
+  creditReport CreditReport @relation(fields: [creditReportId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
